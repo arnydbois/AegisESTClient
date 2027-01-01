@@ -1,0 +1,51 @@
+#================================================================================================================
+# Name        : aegisest-client.service
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : One pass of the client.
+# Description : - Started by the timer. It does nothing while there is no configuration.
+#               - The client changes only its own folder and the folder of its rsyslog file.
+#================================================================================================================
+
+[Unit]
+Description=Renewal of the certificates of this server over EST
+Documentation=https://github.com/arnydbois/AegisESTClient
+ConditionPathExists=/etc/aegisest-client/config.json
+Wants=network-online.target
+After=network-online.target rsyslog.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/aegisest-client run
+# 3: another client is working. 5: the next pass continues. Neither needs a person.
+SuccessExitStatus=3 5
+Environment=DOTNET_EnableDiagnostics=0
+UMask=0077
+
+# Only the client receives the signal: a service restart that it started must end.
+KillMode=mixed
+TimeoutStopSec=10min
+
+StateDirectory=aegisest-client
+StateDirectoryMode=0711
+ProtectSystem=strict
+ReadWritePaths=-/etc/rsyslog.d
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Needed by "rsyslogd -N1", and to read the log of an rsyslog that has its own account.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID

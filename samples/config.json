@@ -10,7 +10,12 @@
       "subject": "CN=syslog.example.com",
       "dns_names": ["syslog.example.com"],
       "ip_addresses": ["192.0.2.10"],
-      "keep_previous_days": 14
+      "keep_previous_days": 14,
+      "rsyslog": {
+        "port": 6514,
+        "address": "127.0.0.1",
+        "check_message": true
+      }
     }
   }
 }

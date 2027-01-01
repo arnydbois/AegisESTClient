@@ -79,8 +79,9 @@ public sealed class LabMachine : IAsyncDisposable
     private readonly TrustedAuthorities _trusted;
     private readonly CertificateTools _tools;
 
-    private LabMachine(LabGateway gateway, LabAuthority authority, LabClock clock)
+    private LabMachine(LabGateway gateway, LabAuthority authority, LabClock clock, IServiceAdapter? adapter)
     {
+        Adapter = adapter;
         _authority = authority;
         Gateway = gateway;
         Clock = clock;
@@ -100,6 +101,9 @@ public sealed class LabMachine : IAsyncDisposable
     }
 
     public ServiceDefinition Service { get; set; }
+
+    /// <summary>Used from the next start.</summary>
+    public IServiceAdapter? Adapter { get; set; }
 
     public LabClock Clock { get; }
 
@@ -130,13 +134,13 @@ public sealed class LabMachine : IAsyncDisposable
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    public static async Task<LabMachine> StartAsync(bool enrolled = false)
+    public static async Task<LabMachine> StartAsync(bool enrolled = false, IServiceAdapter? adapter = null)
     {
         var authority = new LabAuthority();
         var clock = new LabClock();
         var gateway = await LabGateway.StartAsync(authority, clock);
         gateway.Code = FirstCode;
-        var machine = new LabMachine(gateway, authority, clock);
+        var machine = new LabMachine(gateway, authority, clock, adapter);
         if (enrolled)
         {
             var result = await machine.Enroll();
@@ -154,7 +158,7 @@ public sealed class LabMachine : IAsyncDisposable
         Keys = ClientPlatform.CreateKeyStore(Storage, DataDirectory);
         Engine = new(Service, new(
             new FileStateStore(Storage, DataDirectory), Keys,
-            new EstClient(GatewayAddress ?? Gateway.Address, _trusted.CreatePolicy, Clock), _tools, Log, Clock));
+            new EstClient(GatewayAddress ?? Gateway.Address, _trusted.CreatePolicy, Clock), _tools, Log, Clock), Adapter);
     }
 
     public Task<StepResult> Enroll(string code = FirstCode) => Engine.EnrollAsync(code, Cancellation);
@@ -184,6 +188,11 @@ public sealed class LabMachine : IAsyncDisposable
         if (state.Previous is { } previous)
         {
             expected.Add(previous.Id);
+        }
+
+        if (state.Operation is { State: Core.OperationState.Failed, Candidate: { } candidate })
+        {
+            expected.Add(candidate.Id);
         }
 
         Assert.Equal(expected.Order(), StoredKeys.Order());

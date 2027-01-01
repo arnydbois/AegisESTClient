@@ -6,9 +6,11 @@
 // Description : The only place where the program knows on which system it runs.
 //===============================================================================================================
 
+using System.Runtime.Versioning;
 using AegisESTClient.Core;
 using AegisESTClient.Platform.Linux;
 using AegisESTClient.Platform.Windows;
+using AegisESTClient.Services;
 
 namespace AegisESTClient.Cli;
 
@@ -26,4 +28,24 @@ public static class ClientPlatform
         OperatingSystem.IsWindows() ? new WindowsKeyStore(storage, dataDirectory)
         : OperatingSystem.IsLinux() ? new LinuxKeyStore(storage, dataDirectory)
         : throw new PlatformNotSupportedException("Only Windows and Linux are supported.");
+
+    /// <summary>Returns what installs the certificate of a service, or <see langword="null"/> if it only needs files.</summary>
+    public static IServiceAdapter? CreateAdapter(
+        string service, ClientConfiguration configuration, IProtectedStorage storage, IKeyStore keys)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return OperatingSystem.IsLinux() && configuration.Rsyslog.TryGetValue(service, out var settings)
+            ? CreateRsyslog(service, settings, storage, keys)
+            : null;
+    }
+
+    [SupportedOSPlatform("linux")]
+    private static RsyslogAdapter CreateRsyslog(
+        string service, RsyslogSettings settings, IProtectedStorage storage, IKeyStore keys)
+    {
+        var files = (LinuxKeyStore)keys;
+        return new RsyslogAdapter(
+            settings, new(), new SystemdService("rsyslog.service"), storage, g => files.GetFiles(service, g.Id),
+            g => files.OpenIdentity(service, g));
+    }
 }

@@ -1,6 +1,21 @@
 # Usage
 
-There is no package yet. Build the program with one of these commands:
+## Installation on Debian and Ubuntu
+
+There is no published package yet. Build it with the .NET 10 SDK, then install it:
+
+```
+packaging/debian/build.sh package
+apt install ./package/aegisest-client_*.deb
+```
+
+The package contains the .NET runtime (28 MB, 80 MB once installed) and starts a pass every hour. Nothing happens while `/etc/aegisest-client/config.json` does not exist. It is tested on Debian 13 and Ubuntu 24.04.
+
+Removing the package never deletes the keys, because the services still use them.
+
+## Other systems
+
+Build the program with one of these commands, and start `run` every hour:
 
 | Publication | Command | Size measured on 2027-01-01 |
 |---|---|---|
@@ -29,6 +44,8 @@ The first one must be published again for each security update of .NET.
 | `subject`, `dns_names`, `ip_addresses` | Names of the first certificate. A renewal keeps those of the current one |
 | `keep_previous_days` | Time during which the previous certificate and its key are kept, 14 days by default |
 
+| `rsyslog` | Installs the certificate in rsyslog, see below. Without it, the client only keeps the files up to date |
+
 The client refuses a configuration, or an authorities file, that an ordinary account could change.
 
 ## Commands
@@ -39,9 +56,10 @@ Run them as root or as an administrator.
 |---|---|
 | `enroll <service>` | Asks for the first certificate. The code is typed, or read from the standard input. It is never stored, so it must be given again after an interruption |
 | `run` | Finishes what was interrupted, then renews what is due. To be started every hour |
-| `renew <service> --force` | Renews without waiting for the date. Blocks, delays and quotas still apply |
+| `renew <service> --force` | Renews without waiting for the date. If a certificate waits for its installation, installs it instead. Blocks, delays and quotas still apply |
+| `rollback <service>` | Puts the previous certificate back in the service, as long as it is kept. The gateway is not needed. The passes keep this choice, until `renew --force` brings the new one back |
 | `unblock <service> --reason <text>` | Allows a new attempt after a refusal. It changes nothing on the gateway |
-| `check` | Checks the configuration, the rights, the keys, the gateway and the clock, without asking for a certificate |
+| `check` | Checks the configuration, the rights, the keys, the gateway and the clock, without asking for a certificate. Also looks at the service |
 | `status` | Shows the state of each service |
 
 `--config <file>`, before the command, designates another configuration.
@@ -54,6 +72,34 @@ Run them as root or as an administrator.
 | 3 | Another client is working on this machine |
 | 4 | The gateway refused a service |
 | 5 | Not finished: the next pass continues |
+
+## rsyslog
+
+The administrator writes the TLS listener, without any certificate. For example, in `/etc/rsyslog.d/50-listener.conf`:
+
+```
+module(load="imtcp" streamDriver.name="ossl" streamDriver.mode="1" streamDriver.authMode="anon")
+input(type="imtcp" port="6514")
+```
+
+Then add this to the service in `config.json`, and run `enroll`:
+
+```
+"rsyslog": { "port": 6514, "address": "127.0.0.1", "check_message": true }
+```
+
+These are the default values, so `"rsyslog": {}` is enough here.
+
+- No other file may set `defaultNetstreamDriverKeyFile` or `defaultNetstreamDriverCertFile`: rsyslog accepts them only once.
+- After each installation, the client sends a message and looks for it in `/var/log/aegisest-client-check.log`. Set `check_message` to `false` if the listener has its own rule set, or only accepts some names.
+- Each installation restarts rsyslog. Senders over TCP connect again, and a few messages may be lost if they do not keep them.
+- Use the `ossl` driver (package `rsyslog-openssl`) where rsyslog leaves the root account, as on Ubuntu. There, the `gtls` driver reads the key at each connection, without the right to do it.
+- On Ubuntu, AppArmor limits what rsyslog reads, and the package allows `/var/lib/aegisest-client`. Debian 13 has no such profile. With another `data_directory`, add a rule in `/etc/apparmor.d/rsyslog.d/`.
+- If a certificate was enrolled before `rsyslog` was added, run `renew --force` once to install it.
+
+## After an installation that failed
+
+`status` shows the cause. rsyslog works with its previous certificate (`degraded`), or needs help at once (`down`). Correct the cause, then run `renew <service> --force`: it installs the certificate already received.
 
 ## After a refusal
 

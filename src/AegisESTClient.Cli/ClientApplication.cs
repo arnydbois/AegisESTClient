@@ -57,6 +57,7 @@ public sealed class ClientApplication(ClientConsole console)
           enroll <service>                     Ask for the first certificate. The code is read from the input.
           run                                  Finish what was interrupted and renew what is due.
           renew <service> --force              Renew without waiting for the date.
+          rollback <service>                   Put the previous certificate back in the service.
           unblock <service> --reason <text>    Allow a new attempt after a refusal of the gateway.
           check                                Check the configuration, the keys and the gateway.
           status                               Show the state of each service.
@@ -89,7 +90,8 @@ public sealed class ClientApplication(ClientConsole console)
             case ["--version"]:
                 await console.Output.WriteLineAsync(StatusWriter.ClientVersion).ConfigureAwait(false);
                 return ExitCodes.Success;
-            case ["enroll", _] or ["run"] or ["renew", _, "--force"] or ["unblock", _, "--reason", _] or ["check"] or ["status"]:
+            case ["enroll", _] or ["run"] or ["renew", _, "--force"] or ["unblock", _, "--reason", _]
+                or ["rollback", _] or ["check"] or ["status"]:
                 break;
             default:
                 await console.Error.WriteLineAsync(Help).ConfigureAwait(false);
@@ -137,7 +139,8 @@ public sealed class ClientApplication(ClientConsole console)
         IReadOnlyList<string> arguments, ClientConfiguration configuration, IProtectedStorage storage,
         EngineContext context, CancellationToken cancellationToken)
     {
-        var engines = configuration.Services.Select(s => new ServiceEngine(s, context)).ToList();
+        var engines = configuration.Services.Select(s => new ServiceEngine(
+            s, context, ClientPlatform.CreateAdapter(s.Id, configuration, storage, context.Keys))).ToList();
         switch (arguments[0])
         {
             case "status":
@@ -182,6 +185,7 @@ public sealed class ClientApplication(ClientConsole console)
             {
                 "enroll" => await engine.EnrollAsync(code!, cancellationToken).ConfigureAwait(false),
                 "renew" => await engine.RenewAsync(cancellationToken).ConfigureAwait(false),
+                "rollback" => await engine.RollBackAsync().ConfigureAwait(false),
                 _ when string.IsNullOrWhiteSpace(arguments[3]) => throw new ConfigurationException("A reason is required."),
                 _ => engine.Unblock(arguments[3]),
             };
@@ -226,6 +230,7 @@ public sealed class ClientApplication(ClientConsole console)
             {
                 var status = StatusWriter.Describe(engine.Service.Id, engine.Load(), console.Clock.GetUtcNow());
                 console.Output.WriteLine(engine.Service.Id);
+                Show("Service", status.ServiceStatus);
                 Show("Certificate until", status.NotAfter?.ToString("u", CultureInfo.InvariantCulture) ?? "no certificate");
                 Show("Alert", status.AlertLevel);
                 Show("Operation", status.OperationState);
@@ -282,6 +287,11 @@ public sealed class ClientApplication(ClientConsole console)
             catch (Exception e) when (PassRunner.IsStorageError(e) || e is KeyUnavailableException)
             {
                 Report($"{id}: certificate", e.Message);
+            }
+
+            if (engine.HasAdapter)
+            {
+                Report($"{id}: service", await engine.FindServiceProblemAsync().ConfigureAwait(false));
             }
 
             var reply = await context.Gateway.GetAuthoritiesAsync(engine.Service.Label, cancellationToken)

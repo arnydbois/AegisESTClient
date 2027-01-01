@@ -116,10 +116,25 @@ public sealed record Operation
     /// <summary>Certificates of the authorities sent by the gateway (DER).</summary>
     public IReadOnlyList<byte[]> Authorities { get; init; } = [];
 
+    /// <summary>Certificate that was checked, and that the service does not use yet.</summary>
+    public Generation? Candidate { get; init; }
+
+    /// <summary>What the service used before, as its adapter described it.</summary>
+    public string? Backup { get; init; }
+
+    /// <summary>Number of installations that failed.</summary>
+    public int FailedInstallations { get; init; }
+
+    /// <summary>
+    /// Tells that an administrator asked for the previous certificate. The rollback then goes from the candidate, which
+    /// is in use, to the previous certificate.
+    /// </summary>
+    public bool RequestedByAdministrator { get; init; }
+
     /// <summary>Tells whether the operation still has steps to do.</summary>
     public bool InProgress => State is not (OperationState.Idle or OperationState.Completed or OperationState.Failed
         or OperationState.BlockedByGateway);
 
     /// <summary>Tells whether the certificate was received, so that the gateway is no longer needed.</summary>
-    public bool HasCertificate => Certificate is not null && InProgress;
+    public bool HasCertificate => (Certificate ?? Candidate?.Certificate) is not null && InProgress;
 }

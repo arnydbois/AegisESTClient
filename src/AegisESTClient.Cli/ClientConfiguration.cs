@@ -13,6 +13,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AegisESTClient.Core;
+using AegisESTClient.Services;
 
 namespace AegisESTClient.Cli;
 
@@ -45,6 +46,9 @@ public sealed class ConfigurationException : Exception
 public sealed record ClientConfiguration(
     Uri Gateway, IReadOnlyList<byte[]> TrustedAuthorities, string DataDirectory, IReadOnlyList<ServiceDefinition> Services)
 {
+    /// <summary>Settings of the services that are rsyslog. There is one at most.</summary>
+    public IReadOnlyDictionary<string, RsyslogSettings> Rsyslog { get; init; } = new Dictionary<string, RsyslogSettings>();
+
     /// <summary>Default folder of the configuration.</summary>
     public static string DefaultDirectory => OperatingSystem.IsWindows()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AegisESTClient")
@@ -83,9 +87,34 @@ public sealed record ClientConfiguration(
                 $"The services {string.Join(" and ", same.Select(s => s.Id))} use the same device. Each one needs its own.");
         }
 
+        var rsyslog = file.Services.Where(s => s.Value.Rsyslog is not null)
+            .ToDictionary(s => s.Key, s => CheckRsyslog(s.Key, s.Value.Rsyslog!));
+        if (rsyslog.Count > 1)
+        {
+            throw new ConfigurationException(
+                $"The services {string.Join(" and ", rsyslog.Keys)} are both rsyslog, which has only one certificate.");
+        }
+
         return new(
             gateway, authorities,
-            file.DataDirectory is null ? DefaultDataDirectory : Path.Combine(folder, file.DataDirectory), services);
+            file.DataDirectory is null ? DefaultDataDirectory : Path.Combine(folder, file.DataDirectory), services)
+        {
+            Rsyslog = rsyslog,
+        };
+    }
+
+    private static RsyslogSettings CheckRsyslog(string id, RsyslogSection section)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            throw new ConfigurationException($"services.{id}: rsyslog is only supported on Linux.");
+        }
+
+        return section.Port is < 1 or > 65535 ? throw new ConfigurationException($"services.{id}: rsyslog.port is not valid.")
+            : !IPAddress.TryParse(section.Address, out var address) || address.Equals(IPAddress.Any)
+                || address.Equals(IPAddress.IPv6Any)
+            ? throw new ConfigurationException($"services.{id}: rsyslog.address must be an address of this machine.")
+            : new(new(address, section.Port), section.CheckMessage);
     }
 
     private static byte[] Read(string path, IProtectedStorage storage)
@@ -241,6 +270,19 @@ internal sealed record ServiceSection
     public List<string> IpAddresses { get; set; } = [];
 
     public int KeepPreviousDays { get; set; } = 14;
+
+    public RsyslogSection? Rsyslog { get; set; }
+}
+
+/// <summary>Where rsyslog listens.</summary>
+internal sealed record RsyslogSection
+{
+    /// <summary>Port of syslog over TLS (RFC 5425).</summary>
+    public int Port { get; set; } = 6514;
+
+    public string Address { get; set; } = "127.0.0.1";
+
+    public bool CheckMessage { get; set; } = true;
 }
 
 /// <summary>Description of the file for the JSON serializer, generated at build time.</summary>

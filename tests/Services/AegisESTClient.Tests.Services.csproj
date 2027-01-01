@@ -1,0 +1,27 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Tests.Services.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Tests of the installation in real services.
+ Description : rsyslog for now. Each service runs in its own folder.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="..\Lab\*.cs" LinkBase="Lab" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Certificates\AegisESTClient.Certificates.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Contract\AegisESTClient.Contract.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Est\AegisESTClient.Est.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Platform.Linux\AegisESTClient.Platform.Linux.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Platform.Windows\AegisESTClient.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Cli\AegisESTClient.Cli.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Services\AegisESTClient.Services.csproj" />
+  </ItemGroup>
+</Project>

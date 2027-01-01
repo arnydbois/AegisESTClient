@@ -233,7 +233,7 @@ public sealed class SecurityTests
             .GetReferencedAssemblies().Select(a => a.Name!).Where(n => n.StartsWith("AegisESTClient.", StringComparison.Ordinal));
         Assert.Empty(References("Core"));
         Assert.Empty(References("Contract"));
-        foreach (var module in new[] { "Est", "Certificates", "Platform.Linux", "Platform.Windows" })
+        foreach (var module in new[] { "Est", "Certificates", "Platform.Linux", "Platform.Windows", "Services" })
         {
             Assert.Equal(["AegisESTClient.Core"], References(module));
         }

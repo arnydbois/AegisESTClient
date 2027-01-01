@@ -6,6 +6,7 @@
 // Description : - Stores each step before the action that it announces, so that a later pass can continue.
 //               - Sends the same request again as long as its result is unknown, and never two different ones.
 //               - Stops at the first confirmed refusal: only a person can lift the block.
+//               - The installation in the service is in ServiceEngine.Installation.cs.
 //===============================================================================================================
 
 using System.Security.Cryptography;
@@ -56,7 +57,10 @@ public sealed record EngineContext(
     TimeProvider Clock);
 
 /// <summary>Operations of one service.</summary>
-public sealed class ServiceEngine(ServiceDefinition service, EngineContext context)
+/// <param name="service">Service.</param>
+/// <param name="context">What the engine works with.</param>
+/// <param name="adapter">Installs the certificate in the service. Without it, the files are only put at its disposal.</param>
+public sealed partial class ServiceEngine(ServiceDefinition service, EngineContext context, IServiceAdapter? adapter = null)
 {
     /// <summary>
     /// Time during which the gateway gives the same certificate again to the same key. This is a rule of AegisEST, not
@@ -97,7 +101,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
         {
             if (current.HasCertificate)
             {
-                return Finish(state);
+                return await FinishAsync(state).ConfigureAwait(false);
             }
 
             if (current.Type != OperationType.InitialEnrollment)
@@ -112,6 +116,12 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
         }
         else
         {
+            // A certificate that the service cannot use would only consume the code and the quota.
+            if (await InspectAsync(state).ConfigureAwait(false) is { } unusable)
+            {
+                return unusable;
+            }
+
             state = Begin(state, OperationType.InitialEnrollment, isReplacement: false);
         }
 
@@ -130,6 +140,12 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
         if (state.Operation is { InProgress: true })
         {
             return new(StepOutcome.Denied, "An operation is already in progress.");
+        }
+
+        // A certificate was received and never installed: another one would be useless.
+        if (HasWaitingCandidate(state))
+        {
+            return await InstallAgainAsync(state, resetAttempts: true).ConfigureAwait(false);
         }
 
         if (state.Active is null)
@@ -156,7 +172,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
         {
             if (operation.HasCertificate)
             {
-                return Finish(state);
+                return await FinishAsync(state).ConfigureAwait(false);
             }
 
             if (operation.Type == OperationType.InitialEnrollment)
@@ -169,6 +185,18 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
                 : await SendAsync(state, null, cancellationToken).ConfigureAwait(false);
         }
 
+        if (HasWaitingCandidate(state))
+        {
+            if (operation!.NotBefore <= Now)
+            {
+                return await InstallAgainAsync(state, resetAttempts: false).ConfigureAwait(false);
+            }
+
+            state = await CheckServiceAsync(state).ConfigureAwait(false);
+            return new(StepOutcome.Failed, state.LastError?.Message ?? "The certificate is not installed.");
+        }
+
+        state = await CheckServiceAsync(state).ConfigureAwait(false);
         if (state.Active is not { } active)
         {
             return new(StepOutcome.NothingToDo, "This service has no certificate. Enroll it first.");
@@ -184,6 +212,11 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
         {
             return new(
                 StepOutcome.Failed, $"The last renewal failed: {state.LastError?.Message} Run \"renew --force\" once corrected.");
+        }
+
+        if (state.Health == ServiceHealth.Down && Now < RenewalSchedule.RenewalDate(active.NotBefore, active.NotAfter))
+        {
+            return new(StepOutcome.Failed, state.LastError!.Message);
         }
 
         return Now < RenewalSchedule.RenewalDate(active.NotBefore, active.NotAfter)
@@ -258,6 +291,11 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
         catch (KeyUnavailableException e)
         {
             return ReportKey(state, e);
+        }
+
+        if (await InspectAsync(state).ConfigureAwait(false) is { } unusable)
+        {
+            return unusable;
         }
 
         return await SendAsync(
@@ -352,7 +390,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
                 }
 
                 return reply.Outcome == EstOutcome.Success
-                    ? Receive(state, reply)
+                    ? await ReceiveAsync(state, reply).ConfigureAwait(false)
                     : FollowError(state, reply, knownBefore, requested: true, operation.LastSentAt);
             }
             catch (KeyUnavailableException e)
@@ -367,7 +405,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
     }
 
     /// <summary>Stores the certificate, then checks it.</summary>
-    private StepResult Receive(ServiceState state, EstReply reply)
+    private async Task<StepResult> ReceiveAsync(ServiceState state, EstReply reply)
     {
         var operation = state.Operation!;
 
@@ -379,7 +417,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
                 ErrorCodes.CertificateRejected, RequiredAction.ContactGatewayAdministrator);
         }
 
-        return Finish(Save(state with
+        return await FinishAsync(Save(state with
         {
             Gateway = GatewayStatus.Ok,
             Operation = operation with
@@ -390,59 +428,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
                 Certificate = certificate,
                 Authorities = [.. operation.Authorities, .. reply.Certificates.Where(c => c != certificate)],
             },
-        }));
-    }
-
-    /// <summary>Checks the received certificate and puts it in use. The gateway is not needed.</summary>
-    private StepResult Finish(ServiceState state)
-    {
-        var operation = state.Operation!;
-        CertificateVerdict verdict;
-        try
-        {
-            using var key = context.Keys.Open(service.Id, operation.Id);
-            verdict = context.Certificates.Check(operation.Certificate!, operation.Request, key, operation.Authorities);
-        }
-        catch (KeyUnavailableException e)
-        {
-            return ReportKey(state, e);
-        }
-
-        if (verdict.Problem is { } problem)
-        {
-            return Fail(
-                state, new(EstOutcome.Success) { Message = $"The certificate received is not accepted: {problem}." },
-                ErrorCodes.CertificateRejected, RequiredAction.ContactGatewayAdministrator);
-        }
-
-        if (operation.State == OperationState.CertificateReceived)
-        {
-            operation = operation with { State = OperationState.CertificateValidated };
-            state = Save(state with { Operation = operation });
-        }
-
-        using var certificate = X509CertificateLoader.LoadCertificate(operation.Certificate!);
-        var generation = new Generation(
-            operation.Id, operation.Certificate!, verdict.Intermediates, certificate.NotBefore.ToUniversalTime(),
-            certificate.NotAfter.ToUniversalTime());
-        context.Keys.Install(service.Id, generation);
-
-        // The new certificate, the previous one and the end of the operation change together.
-        var previous = state.Active;
-        var limit = Now + service.KeepPrevious;
-        state = Save(state with
-        {
-            Active = generation,
-            Previous = previous,
-            PreviousUntil = previous is null ? null : previous.NotAfter < limit ? previous.NotAfter : limit,
-            Operation = operation with { State = OperationState.Completed, Certificate = null, Authorities = [] },
-            LastSuccess = Now,
-            LastError = null,
-        });
-        context.Log.Information(
-            $"{service.Id}: operation {operation.Id} completed. The certificate is valid until {generation.NotAfter:u}.");
-        CleanUp(state);
-        return new(StepOutcome.Completed, $"The certificate is valid until {generation.NotAfter:u}.");
+        })).ConfigureAwait(false);
     }
 
     /// <summary>Follows an answer other than a certificate.</summary>
@@ -630,7 +616,7 @@ public sealed class ServiceEngine(ServiceDefinition service, EngineContext conte
             kept.Add(previous.Id);
         }
 
-        if (state.Operation is { InProgress: true } operation)
+        if (state.Operation is { } operation && (operation.InProgress || HasWaitingCandidate(state)))
         {
             kept.Add(operation.Id);
         }

@@ -14,12 +14,14 @@
     <Project Path="src/AegisESTClient.Est/AegisESTClient.Est.csproj" />
     <Project Path="src/AegisESTClient.Platform.Linux/AegisESTClient.Platform.Linux.csproj" />
     <Project Path="src/AegisESTClient.Platform.Windows/AegisESTClient.Platform.Windows.csproj" />
+    <Project Path="src/AegisESTClient.Services/AegisESTClient.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Integration/AegisESTClient.Tests.Integration.csproj" />
     <Project Path="tests/Protocol/AegisESTClient.Tests.Protocol.csproj" />
     <Project Path="tests/Recovery/AegisESTClient.Tests.Recovery.csproj" />
     <Project Path="tests/Security/AegisESTClient.Tests.Security.csproj" />
+    <Project Path="tests/Services/AegisESTClient.Tests.Services.csproj" />
     <Project Path="tests/Unit/AegisESTClient.Tests.Unit.csproj" />
   </Folder>
 </Solution>

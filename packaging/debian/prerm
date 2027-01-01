@@ -1,0 +1,14 @@
+#!/bin/sh
+#================================================================================================================
+# Name        : prerm
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : Before the package is removed or replaced.
+# Description : Lets a pass end its current step: its files must not change under it.
+#================================================================================================================
+
+set -e
+
+if [ -d /run/systemd/system ]; then
+  deb-systemd-invoke stop aegisest-client.timer aegisest-client.service >/dev/null || true
+fi

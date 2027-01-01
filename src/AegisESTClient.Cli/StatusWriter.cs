@@ -65,8 +65,13 @@ public sealed class StatusWriter(IProtectedStorage storage, string dataDirectory
             },
             OperationState = (operation?.State ?? OperationState.Idle).ToString(),
 
-            // The client does not look at the services yet.
-            ServiceStatus = "unknown",
+            ServiceStatus = state.Health switch
+            {
+                ServiceHealth.Ok => "ok",
+                ServiceHealth.Degraded => "degraded",
+                ServiceHealth.Down => "down",
+                _ => "unknown",
+            },
             GatewayStatus = state.Gateway switch
             {
                 GatewayStatus.Ok => "ok",
@@ -97,14 +102,14 @@ public sealed class StatusWriter(IProtectedStorage storage, string dataDirectory
         };
     }
 
-    /// <summary>A block is critical at once, and anything that waits for a person deserves a warning.</summary>
+    /// <summary>A block or a service that is down is critical at once, and anything that waits for a person deserves a warning.</summary>
     private static AlertLevel Level(ServiceState state, ErrorRecord? error, DateTimeOffset now)
     {
         var level = state.Active is { } active
             ? RenewalSchedule.Level(active.NotBefore, active.NotAfter, now)
             : AlertLevel.None;
-        var minimum = state.IsBlocked ? AlertLevel.Critical
-            : error is { Action: not RequiredAction.None } ? AlertLevel.Warning
+        var minimum = state.IsBlocked || state.Health == ServiceHealth.Down ? AlertLevel.Critical
+            : error is { Action: not RequiredAction.None } || state.Health == ServiceHealth.Degraded ? AlertLevel.Warning
             : AlertLevel.None;
         return level > minimum ? level : minimum;
     }
@@ -114,6 +119,12 @@ public sealed class StatusWriter(IProtectedStorage storage, string dataDirectory
         if (state.Operation is { InProgress: true } operation)
         {
             return operation.NotBefore;
+        }
+
+        // The certificate exists, and its installation will be tried again.
+        if (state.Operation is { State: OperationState.Failed, Candidate: not null, NotBefore: { } retry })
+        {
+            return retry;
         }
 
         var stopped = state.IsBlocked || state.Operation is { State: OperationState.Failed, Type: OperationType.Rekey };

@@ -43,6 +43,22 @@ public enum GatewayStatus
     Untrusted,
 }
 
+/// <summary>State of the service that uses the certificate.</summary>
+public enum ServiceHealth
+{
+    /// <summary>The client does not look at it.</summary>
+    Unknown,
+
+    /// <summary>It presents the certificate in use.</summary>
+    Ok,
+
+    /// <summary>It works, but with the previous certificate: the new one could not be installed.</summary>
+    Degraded,
+
+    /// <summary>It does not answer, or presents another certificate.</summary>
+    Down,
+}
+
 /// <summary>Stable codes of the errors. They are part of the status file: never change one.</summary>
 public static class ErrorCodes
 {
@@ -81,6 +97,21 @@ public static class ErrorCodes
 
     /// <summary>A private key cannot be used.</summary>
     public const string KeyUnavailable = "key_unavailable";
+
+    /// <summary>The service or its tools are not there, or not as configured.</summary>
+    public const string ServiceUnusable = "service_unusable";
+
+    /// <summary>The certificate could not be installed in the service, which went back to the previous one.</summary>
+    public const string InstallationFailed = "installation_failed";
+
+    /// <summary>The previous certificate could not be put back.</summary>
+    public const string RollbackFailed = "rollback_failed";
+
+    /// <summary>An administrator put the previous certificate back.</summary>
+    public const string RolledBack = "rolled_back";
+
+    /// <summary>The service does not present the certificate in use.</summary>
+    public const string ServiceCheckFailed = "service_check_failed";
 
     /// <summary>The disk or its rights prevented a write.</summary>
     public const string StorageFailure = "storage_failure";
@@ -137,6 +168,9 @@ public sealed record ServiceState
 
     /// <summary>State of the gateway at the last contact.</summary>
     public GatewayStatus Gateway { get; init; }
+
+    /// <summary>State of the service at the last check.</summary>
+    public ServiceHealth Health { get; init; }
 
     /// <summary>Last error, removed by a success.</summary>
     public ErrorRecord? LastError { get; init; }
