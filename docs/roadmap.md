@@ -5,7 +5,7 @@
 | 1. EST base | Enrollment, rekey, keys, persistent operations, errors and recovery | Done |
 | 2. Linux and rsyslog | Installation with rollback, `.deb` package, systemd timer, rsyslog adapter | Done |
 | 3. TACACS+ | TLS 1.3 (RFC 9887), certificate and rollback | Blocked: the management interface considered cannot configure TLS |
-| 4. Windows and IIS | MSI package, scheduled task, IIS adapter | In progress |
+| 4. Windows and IIS | MSI package, scheduled task, IIS adapter | Done |
 | 5. Monitoring | Trials of the status file with a monitoring tool | Planned |
 
 An nginx adapter comes after the first version.

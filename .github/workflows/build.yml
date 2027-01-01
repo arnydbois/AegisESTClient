@@ -138,3 +138,10 @@ jobs:
           Get-ChildItem $bin -Recurse -Filter *.msi | Format-Table FullName, Length -AutoSize | Out-String -Width 200
           # The update changes the language on purpose: both files are the same product.
           client\tests\Package\windows.ps1 -Old "$PWD\$bin\old\en-US\AegisESTClient.msi" -New "$PWD\$bin\new\fr-FR\AegisESTClient.msi" -Gateway "$PWD\gateway\tests\TestServer\bin\Release\net10.0\AegisEST.TestServer.dll"
+      # For a trial on a lab machine. It is not signed.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: AegisESTClient-installer-unsigned
+          path: client/packaging/windows/bin/new/fr-FR/AegisESTClient.msi
+          compression-level: 0
+          retention-days: 7
