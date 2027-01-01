@@ -111,8 +111,8 @@ public sealed class LabGateway : IAsyncDisposable
         _identity.Dispose();
         if (OperatingSystem.IsWindows())
         {
-            // To send the intermediate, .NET puts it in a store of the user.
-            using var store = new X509Store(StoreName.CertificateAuthority, StoreLocation.CurrentUser);
+            // To send the intermediate, .NET puts it in the store of the machine when it runs as an administrator.
+            using var store = new X509Store(StoreName.CertificateAuthority, StoreLocation.LocalMachine);
             store.Open(OpenFlags.ReadWrite);
             store.Remove(Authority.Issuer);
         }
