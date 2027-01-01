@@ -1,0 +1,24 @@
+#================================================================================================================
+# Name        : control
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : Description of the Debian package.
+# Description : The build script removes these lines, and gives the version and the size.
+#================================================================================================================
+
+Package: aegisest-client
+Version: @VERSION@
+Architecture: amd64
+Maintainer: AegisESTClient contributors <arnydbois@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: libc6 (>= 2.36), libgcc-s1, libstdc++6, libssl3t64 | libssl3, init-system-helpers
+Suggests: rsyslog, rsyslog-openssl | rsyslog-gnutls
+Section: net
+Priority: optional
+Homepage: https://github.com/arnydbois/AegisESTClient
+Description: certificate renewal for servers over EST (RFC 7030)
+ Creates an ECDSA P-384 key on the server, enrolls it once with a code, then
+ renews the certificate alone over mutual TLS and installs it in rsyslog, with
+ a rollback if the service does not work with it.
+ .
+ Nothing runs until /etc/aegisest-client/config.json exists.

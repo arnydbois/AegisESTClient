@@ -1,0 +1,10 @@
+#================================================================================================================
+# Name        : apparmor-rsyslog
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : Lets rsyslog read the keys of the client.
+# Description : Included by the AppArmor profile of rsyslogd. Without it, the profile forbids the folder even to root.
+#================================================================================================================
+
+/var/lib/aegisest-client/services/*/*/key.pem r,
+/var/lib/aegisest-client/services/*/*/certificate.pem r,

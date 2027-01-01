@@ -1,0 +1,29 @@
+#!/bin/sh
+#================================================================================================================
+# Name        : postinst
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : After the installation of the package.
+# Description : Starts the timer, unless the administrator disabled it, and reloads the AppArmor profile of rsyslog.
+#================================================================================================================
+
+set -e
+
+if [ "$1" = configure ] || [ "$1" = abort-upgrade ] || [ "$1" = abort-remove ]; then
+  deb-systemd-helper unmask aegisest-client.timer >/dev/null || true
+  if deb-systemd-helper --quiet was-enabled aegisest-client.timer; then
+    deb-systemd-helper enable aegisest-client.timer >/dev/null || true
+  else
+    deb-systemd-helper update-state aegisest-client.timer >/dev/null || true
+  fi
+
+  profile=/etc/apparmor.d/usr.sbin.rsyslogd
+  if [ -f $profile ] && [ ! -e /etc/apparmor.d/disable/usr.sbin.rsyslogd ] && aa-enabled --quiet 2>/dev/null; then
+    apparmor_parser -r -T -W $profile || true
+  fi
+
+  if [ -d /run/systemd/system ]; then
+    systemctl --system daemon-reload >/dev/null || true
+    deb-systemd-invoke start aegisest-client.timer >/dev/null || true
+  fi
+fi

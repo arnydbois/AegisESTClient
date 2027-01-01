@@ -93,7 +93,58 @@ public sealed class StatusTests
             Assert.Equal(TimeSpan.FromDays(14), service.KeepPrevious);
             Assert.Equal("", service.Label);
             Assert.Empty(service.DnsNames);
+            Assert.Empty(loaded.Rsyslog);
             Assert.Equal(ClientConfiguration.DefaultDataDirectory, loaded.DataDirectory);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Theory, Trait("Requirement", "INS-04")]
+    [InlineData("{}", null)]
+    [InlineData("""{ "port": 0 }""", "port")]
+    [InlineData("""{ "address": "0.0.0.0" }""", "address")]
+    public void Rsyslog_section_is_checked(string section, string? problem)
+    {
+        using var authority = new LabAuthority();
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var storage = ClientPlatform.CreateStorage();
+            var configuration = Path.Combine(folder.FullName, "configuration");
+            storage.CreateDirectory(configuration, FolderAccess.Private);
+            storage.Write(
+                Path.Combine(configuration, "a.pem"),
+                System.Text.Encoding.ASCII.GetBytes(authority.Root.ExportCertificatePem()));
+            var path = Path.Combine(configuration, "config.json");
+            ClientConfiguration Load(string services)
+            {
+                storage.Write(path, System.Text.Encoding.UTF8.GetBytes($$"""
+                    {
+                      "gateway": { "url": "https://est.example.com:8443", "trusted_authorities": "a.pem" },
+                      "services": { {{services}} }
+                    }
+                    """));
+                return ClientConfiguration.Load(path, storage);
+            }
+
+            string Service(string id) =>
+                $$""" "{{id}}": { "device": "{{id}}", "subject": "CN=syslog.example.com", "rsyslog": {{section}} } """;
+            if (OperatingSystem.IsLinux() && problem is null)
+            {
+                var (id, settings) = Assert.Single(Load(Service("syslog")).Rsyslog);
+                Assert.Equal(("syslog", "127.0.0.1:6514", true), (id, settings.EndPoint.ToString(), settings.ChecksMessage));
+                Assert.Contains(
+                    "only one certificate",
+                    Assert.Throws<ConfigurationException>(() => Load(Service("a") + "," + Service("b"))).Message,
+                    StringComparison.Ordinal);
+                return;
+            }
+
+            var error = Assert.Throws<ConfigurationException>(() => Load(Service("syslog")));
+            Assert.Contains(OperatingSystem.IsLinux() ? problem! : "only supported on Linux", error.Message, StringComparison.Ordinal);
         }
         finally
         {

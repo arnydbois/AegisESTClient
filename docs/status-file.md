@@ -19,8 +19,13 @@ The fields are described by [`contract/status-1.0.schema.json`](../contract/stat
 |---|---|
 | `none` | Less than 80 %. The renewal begins at two thirds |
 | `warning` | 80 %, or a person must act |
-| `critical` | 90 %, or the gateway refused the service |
+| `critical` | 90 %, or the gateway refused the service, or the service is down |
 | `major` | 95 % |
 | `expired` | 100 %. Only an enrollment with a new code can replace the certificate |
 
-`service_status` is always `unknown` for now: the client does not look at the services yet.
+| `service_status` | Meaning |
+|---|---|
+| `ok` | At the last pass, the service presented the certificate in use |
+| `degraded` | It works with the previous certificate, because the new one could not be installed, or because an administrator put it back. At least a warning |
+| `down` | It does not answer, or presents another certificate. Critical |
+| `unknown` | The client does not install the certificate itself, or there is none yet |

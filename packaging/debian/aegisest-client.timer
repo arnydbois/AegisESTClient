@@ -1,0 +1,21 @@
+#================================================================================================================
+# Name        : aegisest-client.timer
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : Starts a pass every hour.
+# Description : - Each server has its own fixed minute, so that they do not all call the gateway together.
+#               - Also runs after a start, to finish what a power cut interrupted.
+#================================================================================================================
+
+[Unit]
+Description=Hourly renewal of the certificates of this server
+
+[Timer]
+OnBootSec=2min
+OnCalendar=hourly
+RandomizedDelaySec=15min
+FixedRandomDelay=yes
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

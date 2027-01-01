@@ -6,6 +6,7 @@
 // Description : Connects the command line to the console of the system.
 //===============================================================================================================
 
+using System.Runtime.InteropServices;
 using System.Text;
 using AegisESTClient.Cli;
 
@@ -16,6 +17,13 @@ Console.CancelKeyPress += (_, e) =>
     e.Cancel = true;
     stop.Cancel();
 };
+
+// systemd stops a pass with SIGTERM.
+using var terminated = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c =>
+{
+    c.Cancel = true;
+    stop.Cancel();
+});
 return await new ClientApplication(new(Console.Out, Console.Error, ReadCode, TimeProvider.System))
     .RunAsync(args, stop.Token).ConfigureAwait(false);
 

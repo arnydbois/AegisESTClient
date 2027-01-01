@@ -17,5 +17,6 @@
     <ProjectReference Include="..\AegisESTClient.Est\AegisESTClient.Est.csproj" />
     <ProjectReference Include="..\AegisESTClient.Platform.Linux\AegisESTClient.Platform.Linux.csproj" />
     <ProjectReference Include="..\AegisESTClient.Platform.Windows\AegisESTClient.Platform.Windows.csproj" />
+    <ProjectReference Include="..\AegisESTClient.Services\AegisESTClient.Services.csproj" />
   </ItemGroup>
 </Project>

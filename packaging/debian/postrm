@@ -1,0 +1,23 @@
+#!/bin/sh
+#================================================================================================================
+# Name        : postrm
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : After the package is removed.
+# Description : Never deletes the keys: the services still use them, and the next start of rsyslog would fail.
+#================================================================================================================
+
+set -e
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+  systemctl --system daemon-reload >/dev/null || true
+fi
+
+if [ "$1" = purge ]; then
+  deb-systemd-helper purge aegisest-client.timer >/dev/null || true
+  rm -f /var/lib/systemd/timers/stamp-aegisest-client.timer
+  if [ -e /etc/rsyslog.d/00-aegisest-client.conf ] || [ -d /var/lib/aegisest-client/services ]; then
+    echo "aegisest-client: the keys in /var/lib/aegisest-client were kept." >&2
+    echo "Give another certificate to the services, then delete this folder and /etc/rsyslog.d/00-aegisest-client.conf." >&2
+  fi
+fi

@@ -5,6 +5,7 @@
 # Function    : Builds and tests each change.
 # Description : - On Linux and on Windows, for each pull request and each change of the main branch.
 #               - A second job runs the client against the real gateway of AegisEST, from a fixed commit.
+#               - A third job installs the package on Ubuntu and Debian, and follows a certificate in rsyslog.
 #               - Actions are designated by their commit, so that nobody can change them behind a version name.
 #================================================================================================================
 
@@ -38,6 +39,8 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - run: sudo apt-get update -qq && sudo apt-get install -qq rsyslog rsyslog-gnutls rsyslog-openssl
+        if: runner.os == 'Linux'
       - run: dotnet restore AegisESTClient.slnx --locked-mode
       - run: dotnet build AegisESTClient.slnx --no-restore --configuration Release
       - run: dotnet test --solution AegisESTClient.slnx --no-build --configuration Release
@@ -69,3 +72,33 @@ jobs:
         working-directory: client
         env:
           AEGISEST_TEST_SERVER: ${{ github.workspace }}/gateway/tests/TestServer/bin/Release/net10.0/AegisEST.TestServer.dll
+
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Without an image, the package is installed on the runner itself, where AppArmor is active.
+        image: ["", "debian:13"]
+    name: package (${{ matrix.image || 'ubuntu-24.04' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: client
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: arnydbois/AegisEST
+          ref: 4a3628f2bc8704cad1ad45f7edc56b3168306aa52c872e21b58742e12ccac9f9
+          path: gateway
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: client/global.json
+      - run: dotnet build tests/TestServer --configuration Release
+        working-directory: gateway
+      - run: client/packaging/debian/build.sh package
+      - run: >
+          client/tests/Package/run.sh package/*.deb
+          gateway/tests/TestServer/bin/Release/net10.0/AegisEST.TestServer.dll ${{ matrix.image }}

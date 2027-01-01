@@ -137,7 +137,8 @@
           "AegisESTClient.Core": "[0.1.0-dev, )",
           "AegisESTClient.Est": "[0.1.0-dev, )",
           "AegisESTClient.Platform.Linux": "[0.1.0-dev, )",
-          "AegisESTClient.Platform.Windows": "[0.1.0-dev, )"
+          "AegisESTClient.Platform.Windows": "[0.1.0-dev, )",
+          "AegisESTClient.Services": "[0.1.0-dev, )"
         }
       },
       "aegisestclient.certificates": {
@@ -165,6 +166,12 @@
         }
       },
       "aegisestclient.platform.windows": {
+        "type": "Project",
+        "dependencies": {
+          "AegisESTClient.Core": "[0.1.0-dev, )"
+        }
+      },
+      "aegisestclient.services": {
         "type": "Project",
         "dependencies": {
           "AegisESTClient.Core": "[0.1.0-dev, )"

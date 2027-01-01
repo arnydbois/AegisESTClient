@@ -5,5 +5,7 @@
 - EST enrollment with a one-time code, and renewal with a new P-384 key over mutual TLS.
 - Operations that survive a stop, a power cut or a lost answer.
 - Keys in CNG and the machine store on Windows, in protected files on Linux.
-- Commands `enroll`, `run`, `renew`, `unblock`, `check` and `status`.
+- Installation in rsyslog, checked over TLS, with an automatic rollback. At most three attempts, one day apart.
+- Debian package, with an hourly systemd timer.
+- Commands `enroll`, `run`, `renew`, `rollback`, `unblock`, `check` and `status`.
 - Status file for monitoring tools, contract 1.0.

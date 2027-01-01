@@ -19,6 +19,13 @@ public sealed class LinuxKeyStore(IProtectedStorage storage, string dataDirector
     private const string KeyFile = "key.pem";
     private const string CertificateFile = "certificate.pem";
 
+    /// <summary>Returns the files that a service reads.</summary>
+    public (string Key, string Certificate) GetFiles(string service, Guid generation)
+    {
+        var folder = Path.GetFullPath(GetFolder(service, generation));
+        return (Path.Combine(folder, KeyFile), Path.Combine(folder, CertificateFile));
+    }
+
     /// <inheritdoc/>
     public ECDsa Create(string service, Guid generation)
     {
