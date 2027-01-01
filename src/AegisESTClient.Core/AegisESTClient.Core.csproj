@@ -1,0 +1,9 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Core.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the operations.
+ Description : Library that depends on .NET only: a test checks it.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+</Project>

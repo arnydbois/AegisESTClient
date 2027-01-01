@@ -1,0 +1,16 @@
+<!--=============================================================================================================
+ Name        : Directory.Packages.props
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Versions of the dependencies.
+ Description : Tests only: the client itself depends on .NET alone. A new one must also be added to
+               THIRD-PARTY-NOTICES.md.
+==============================================================================================================-->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>

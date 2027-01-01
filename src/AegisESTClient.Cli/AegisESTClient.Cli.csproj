@@ -1,0 +1,21 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Cli.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the program.
+ Description : Commands, configuration and assembly of the modules.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aegisest-client</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AegisESTClient.Certificates\AegisESTClient.Certificates.csproj" />
+    <ProjectReference Include="..\AegisESTClient.Contract\AegisESTClient.Contract.csproj" />
+    <ProjectReference Include="..\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+    <ProjectReference Include="..\AegisESTClient.Est\AegisESTClient.Est.csproj" />
+    <ProjectReference Include="..\AegisESTClient.Platform.Linux\AegisESTClient.Platform.Linux.csproj" />
+    <ProjectReference Include="..\AegisESTClient.Platform.Windows\AegisESTClient.Platform.Windows.csproj" />
+  </ItemGroup>
+</Project>

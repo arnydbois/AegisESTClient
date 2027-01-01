@@ -1,0 +1,25 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.slnx
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Solution: every project of the repository.
+ Description : Lets "dotnet build" and "dotnet test" handle the program and the tests together.
+==============================================================================================================-->
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AegisESTClient.Certificates/AegisESTClient.Certificates.csproj" />
+    <Project Path="src/AegisESTClient.Cli/AegisESTClient.Cli.csproj" />
+    <Project Path="src/AegisESTClient.Contract/AegisESTClient.Contract.csproj" />
+    <Project Path="src/AegisESTClient.Core/AegisESTClient.Core.csproj" />
+    <Project Path="src/AegisESTClient.Est/AegisESTClient.Est.csproj" />
+    <Project Path="src/AegisESTClient.Platform.Linux/AegisESTClient.Platform.Linux.csproj" />
+    <Project Path="src/AegisESTClient.Platform.Windows/AegisESTClient.Platform.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Integration/AegisESTClient.Tests.Integration.csproj" />
+    <Project Path="tests/Protocol/AegisESTClient.Tests.Protocol.csproj" />
+    <Project Path="tests/Recovery/AegisESTClient.Tests.Recovery.csproj" />
+    <Project Path="tests/Security/AegisESTClient.Tests.Security.csproj" />
+    <Project Path="tests/Unit/AegisESTClient.Tests.Unit.csproj" />
+  </Folder>
+</Solution>

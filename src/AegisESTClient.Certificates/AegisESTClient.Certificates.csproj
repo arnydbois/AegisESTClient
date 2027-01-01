@@ -1,0 +1,12 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Certificates.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the certificate checks.
+ Description : Requests, names, checks and chain. Depends on the core only.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+  </ItemGroup>
+</Project>

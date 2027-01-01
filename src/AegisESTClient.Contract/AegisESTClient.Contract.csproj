@@ -1,0 +1,9 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Contract.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the status file.
+ Description : Library without any dependency, not even on the other modules: a test checks it.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+</Project>
