@@ -126,9 +126,12 @@ jobs:
           global-json-file: client/global.json
       - run: dotnet build tests/TestServer --configuration Release
         working-directory: gateway
-      - run: dotnet restore client/packaging/windows/AegisESTClient.Installer.wixproj --locked-mode
-      - run: dotnet build client/packaging/windows/AegisESTClient.Installer.wixproj --no-restore --configuration Release -p:ProductVersion=0.1.1 -p:OutputPath=bin\old\
-      - run: dotnet build client/packaging/windows/AegisESTClient.Installer.wixproj --no-restore --configuration Release -p:ProductVersion=0.1.2 -p:OutputPath=bin\new\ -p:Republish=false --no-incremental
+      - run: dotnet restore packaging/windows/AegisESTClient.Installer.wixproj --locked-mode
+        working-directory: client
+      - run: dotnet build packaging/windows/AegisESTClient.Installer.wixproj --no-restore --configuration Release -p:ProductVersion=0.1.1 -p:OutputPath=bin\old\
+        working-directory: client
+      - run: dotnet build packaging/windows/AegisESTClient.Installer.wixproj --no-restore --configuration Release -p:ProductVersion=0.1.2 -p:OutputPath=bin\new\ -p:Republish=false --no-incremental
+        working-directory: client
       - name: Test
         run: |
           $bin = 'client\packaging\windows\bin'

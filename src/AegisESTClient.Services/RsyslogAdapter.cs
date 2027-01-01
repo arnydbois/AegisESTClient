@@ -55,8 +55,6 @@ public sealed class RsyslogAdapter(
 {
     private const string CheckName = "aegisest-client-check";
 
-    /// <summary>The service may need a moment after its start.</summary>
-    private const int Attempts = 10;
 
     private readonly TimeSpan _delay = delay ?? TimeSpan.FromSeconds(1);
 
@@ -156,7 +154,7 @@ public sealed class RsyslogAdapter(
         ? throw new ServiceAdapterException($"rsyslog cannot use the path {path}.")
         : $"\"{path}\"";
 
-    private Task RetryAsync(Func<Task> check) => Retry.UntilSuccessAsync(check, Attempts, _delay);
+    private Task RetryAsync(Func<Task> check) => Retry.UntilSuccessAsync(check, 10 * _delay, _delay);
 
     private async Task FindAsync(string mark)
     {

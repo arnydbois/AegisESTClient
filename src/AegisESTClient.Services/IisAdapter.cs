@@ -30,8 +30,8 @@ public sealed record IisSettings(
 [SupportedOSPlatform("windows")]
 public sealed class IisAdapter(IisSettings settings, Func<Generation, X509Certificate2> openIdentity) : IServiceAdapter
 {
-    private const int AttemptsAfterInstallation = 120;
-    private const int AttemptsForCheck = 3;
+    private static readonly TimeSpan LimitAfterInstallation = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan LimitForCheck = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan Delay = TimeSpan.FromSeconds(1);
 
     /// <inheritdoc/>
@@ -64,7 +64,7 @@ public sealed class IisAdapter(IisSettings settings, Func<Generation, X509Certif
         {
             await Retry.UntilSuccessAsync(
                 () => TlsProbe.CheckAsync(binding.LocalEndPoint, null, null, Exchange(binding), binding.Host),
-                AttemptsForCheck, Delay).ConfigureAwait(false);
+                LimitForCheck, Delay).ConfigureAwait(false);
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class IisAdapter(IisSettings settings, Func<Generation, X509Certif
             await Retry.UntilSuccessAsync(
                 () => TlsProbe.CheckAsync(
                     binding.LocalEndPoint, expected, identity, isInstallation ? Exchange(binding) : null, binding.Host),
-                isInstallation ? AttemptsAfterInstallation : AttemptsForCheck, Delay).ConfigureAwait(false);
+                isInstallation ? LimitAfterInstallation : LimitForCheck, Delay).ConfigureAwait(false);
         }
     }
 
