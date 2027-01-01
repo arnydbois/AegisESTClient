@@ -3,9 +3,13 @@
  Version     : 0.1.0-dev
  Author      : GASTIGER Arnaud
  Function    : Project of the services that the client knows.
- Description : Installation in rsyslog, and tools shared by the next services. Depends on the core only.
+ Description : Installation in rsyslog and IIS, and the tools that they share. Depends on the core only.
 ==============================================================================================================-->
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Required by the calls to the system libraries of Windows. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AegisESTClient.Core\AegisESTClient.Core.csproj" />
   </ItemGroup>

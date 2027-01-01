@@ -59,6 +59,7 @@ public sealed class ClientApplication(ClientConsole console)
           renew <service> --force              Renew without waiting for the date.
           rollback <service>                   Put the previous certificate back in the service.
           unblock <service> --reason <text>    Allow a new attempt after a refusal of the gateway.
+          schedule                             Windows only: run every hour. The installer does it.
           check                                Check the configuration, the keys and the gateway.
           status                               Show the state of each service.
 
@@ -69,7 +70,10 @@ public sealed class ClientApplication(ClientConsole console)
     /// <summary>Largest accepted difference between the clocks of this machine and of the gateway.</summary>
     private static readonly TimeSpan MaximumClockDifference = TimeSpan.FromMinutes(5);
 
-    private readonly ConsoleLog _log = new(console.Error, Environment.GetEnvironmentVariable("JOURNAL_STREAM") is not null);
+    /// <summary>A scheduled task of Windows has no console that anybody reads.</summary>
+    private readonly IClientLog _log = OperatingSystem.IsWindows() && !Environment.UserInteractive
+        ? new EventLog()
+        : new ConsoleLog(console.Error, Environment.GetEnvironmentVariable("JOURNAL_STREAM") is not null);
 
     /// <summary>Runs a command and returns its exit code.</summary>
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -82,6 +86,17 @@ public sealed class ClientApplication(ClientConsole console)
             arguments = [.. arguments.Skip(2)];
         }
 
+        // The installer creates the scheduled task before the administrator writes the configuration.
+        if (arguments is ["run", "--if-configured"])
+        {
+            if (!File.Exists(path))
+            {
+                return ExitCodes.Success;
+            }
+
+            arguments = ["run"];
+        }
+
         switch (arguments)
         {
             case ["--help" or "-h" or "help"]:
@@ -91,7 +106,7 @@ public sealed class ClientApplication(ClientConsole console)
                 await console.Output.WriteLineAsync(StatusWriter.ClientVersion).ConfigureAwait(false);
                 return ExitCodes.Success;
             case ["enroll", _] or ["run"] or ["renew", _, "--force"] or ["unblock", _, "--reason", _]
-                or ["rollback", _] or ["check"] or ["status"]:
+                or ["rollback", _] or ["schedule"] or ["check"] or ["status"]:
                 break;
             default:
                 await console.Error.WriteLineAsync(Help).ConfigureAwait(false);
@@ -101,6 +116,17 @@ public sealed class ClientApplication(ClientConsole console)
         try
         {
             var storage = ClientPlatform.CreateStorage();
+            if (arguments is ["schedule"])
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    throw new ConfigurationException("This command is only for Windows. On Linux, use a systemd timer.");
+                }
+
+                await ScheduledTask.CreateAsync(storage).ConfigureAwait(false);
+                return ExitCodes.Success;
+            }
+
             var configuration = ClientConfiguration.Load(path, storage);
             using var trusted = new TrustedAuthorities(configuration.TrustedAuthorities);
             using var tools = new CertificateTools(trusted, console.Clock);
@@ -120,7 +146,7 @@ public sealed class ClientApplication(ClientConsole console)
             _log.Warning("Stopped. The next pass continues what was started.");
             return ExitCodes.Later;
         }
-        catch (Exception e) when (PassRunner.IsStorageError(e))
+        catch (Exception e) when (PassRunner.IsStorageError(e) || e is ServiceAdapterException)
         {
             _log.Failure(e.Message);
             return ExitCodes.Failed;

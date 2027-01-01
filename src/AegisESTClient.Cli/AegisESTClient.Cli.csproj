@@ -8,6 +8,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- Required by the calls to the event log of Windows. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>aegisest-client</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

@@ -34,8 +34,10 @@ public static class ClientPlatform
         string service, ClientConfiguration configuration, IProtectedStorage storage, IKeyStore keys)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        return OperatingSystem.IsLinux() && configuration.Rsyslog.TryGetValue(service, out var settings)
-            ? CreateRsyslog(service, settings, storage, keys)
+        return OperatingSystem.IsLinux() && configuration.Rsyslog.TryGetValue(service, out var rsyslog)
+            ? CreateRsyslog(service, rsyslog, storage, keys)
+            : OperatingSystem.IsWindows() && configuration.Iis.TryGetValue(service, out var iis)
+            ? new IisAdapter(iis, g => keys.OpenIdentity(service, g))
             : null;
     }
 

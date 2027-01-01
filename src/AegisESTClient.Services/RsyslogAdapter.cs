@@ -120,12 +120,13 @@ public sealed class RsyslogAdapter(
 
         var mark = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         var sends = depth == VerificationDepth.Function && settings.ChecksMessage;
-        var message = sends
-            ? Encoding.ASCII.GetBytes($"<46>1 {DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ} localhost {CheckName} - - - {mark}\n")
-            : [];
+        var message = Encoding.ASCII.GetBytes(
+            $"<46>1 {DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ} localhost {CheckName} - - - {mark}\n");
         using (var identity = openIdentity(expected))
         {
-            await RetryAsync(() => TlsProbe.CheckAsync(settings.EndPoint, expected, identity, message)).ConfigureAwait(false);
+            await RetryAsync(() => TlsProbe.CheckAsync(
+                settings.EndPoint, expected, identity,
+                sends ? async (stream, cancellation) => await stream.WriteAsync(message, cancellation).ConfigureAwait(false) : null)).ConfigureAwait(false);
         }
 
         if (sends)
@@ -155,21 +156,7 @@ public sealed class RsyslogAdapter(
         ? throw new ServiceAdapterException($"rsyslog cannot use the path {path}.")
         : $"\"{path}\"";
 
-    private async Task RetryAsync(Func<Task> check)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                await check().ConfigureAwait(false);
-                return;
-            }
-            catch (ServiceAdapterException) when (attempt < Attempts)
-            {
-                await Task.Delay(_delay).ConfigureAwait(false);
-            }
-        }
-    }
+    private Task RetryAsync(Func<Task> check) => Retry.UntilSuccessAsync(check, Attempts, _delay);
 
     private async Task FindAsync(string mark)
     {
