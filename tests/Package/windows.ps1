@@ -74,7 +74,7 @@ try {
     $first = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My
     New-IISSiteBinding -Name 'Default Web Site' -BindingInformation '*:443:' -Protocol https `
         -CertificateThumbPrint $first.Thumbprint -CertStoreLocation Cert:\LocalMachine\My
-    netsh http show sslcert | Select-String '443' | Out-Host
+    netsh http show sslcert | Select-String ':443$' | Out-Host
 
     Step 'Installation'
     Invoke-Installer '/i', "`"$Old`""
@@ -109,7 +109,7 @@ try {
     $enrolled = Get-Presented
     Send 'validity 86400' | Out-Null
     $wait = ([datetime](Get-Status).next_renewal).ToUniversalTime() - [datetime]::UtcNow
-    if ($wait -gt 0) { Start-Sleep $wait }
+    if ($wait -gt [timespan]::Zero) { Start-Sleep -Duration $wait }
     Invoke-Pass
     Assert ((Get-Presented) -ne $enrolled) 'the task did not renew the certificate.'
     Assert-InUse

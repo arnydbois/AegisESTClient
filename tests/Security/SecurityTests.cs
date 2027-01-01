@@ -16,6 +16,7 @@ using System.Text.Json.Nodes;
 using AegisESTClient.Cli;
 using AegisESTClient.Contract;
 using AegisESTClient.Core;
+using AegisESTClient.Platform.Windows;
 using AegisESTClient.Tests.Lab;
 
 namespace AegisESTClient.Tests.Security;
@@ -224,6 +225,33 @@ public sealed class SecurityTests
         var (code, output) = await machine.Run(null, "check");
         Assert.Equal(ExitCodes.Success, code);
         Assert.Contains("CN=New Root", output, StringComparison.Ordinal);
+    }
+
+    [Theory, SupportedOSPlatform("windows")]
+    [InlineData(FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories, true)] // As in C:\ProgramData.
+    [InlineData(FileSystemRights.DeleteSubdirectoriesAndFiles, false)]
+    public void Folder_above_may_let_others_create_but_not_replace(FileSystemRights rights, bool accepted)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "About the rights of Windows.");
+        var storage = new WindowsStorage();
+        var parent = Path.Combine(Path.GetTempPath(), "aegisest-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            storage.CreateDirectory(parent, FolderAccess.Private);
+            var data = Path.Combine(parent, "data");
+            storage.CreateDirectory(data, FolderAccess.Private);
+            Assert.Null(storage.FindWeakness(data));
+
+            var folder = new DirectoryInfo(parent);
+            var security = folder.GetAccessControl();
+            security.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), rights, AccessControlType.Allow));
+            folder.SetAccessControl(security);
+            Assert.Equal(accepted, storage.FindWeakness(data) is null);
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
     }
 
     [Fact]
