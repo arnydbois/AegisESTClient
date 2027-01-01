@@ -9,6 +9,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using AegisESTClient.Cli;
 using AegisESTClient.Contract;
 using AegisESTClient.Core;
@@ -112,7 +113,8 @@ public sealed class Programs : IAsyncDisposable
     /// <summary>Kills the client once its request has left, while the authority is still working.</summary>
     public async Task KillDuringRequest(string? input, params string[] arguments)
     {
-        await Server("delay 3");
+        var before = await CountCertificates();
+        await Server("delay 8");
         using var client = await StartClient(input, arguments);
         var store = new FileStateStore(ClientPlatform.CreateStorage(), DataDirectory);
         var limit = Stopwatch.StartNew();
@@ -122,16 +124,23 @@ public sealed class Programs : IAsyncDisposable
             await Task.Delay(50, Cancellation);
         }
 
-        // The state is written just before the request: this leaves the time to send it.
-        await Task.Delay(1500, Cancellation);
+        // The state is written just before the request. Its connection can take a few seconds on a busy machine.
+        await Task.Delay(6000, Cancellation);
         Assert.False(client.HasExited);
         client.Kill();
         await client.WaitForExitAsync(Cancellation);
         await Server("delay 0");
 
-        // The authority ends its work.
-        await Task.Delay(2500, Cancellation);
+        // The authority ends its work: a certificate exists, and the client does not know it.
+        while (await CountCertificates() == before)
+        {
+            Assert.True(limit.Elapsed < Timeout, "The request was not received.");
+            await Task.Delay(100, Cancellation);
+        }
     }
+
+    /// <summary>Counts the certificates of the device that the server knows.</summary>
+    public async Task<int> CountCertificates() => Regex.Count(await Server($"status {Device}"), "(?m)^.*[0-9A-Fa-f]{16,}.*$");
 
     public async ValueTask DisposeAsync()
     {

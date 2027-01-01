@@ -75,10 +75,9 @@ public sealed class LostAnswerGatewayTests
         Assert.Equal("Completed", programs.Status.OperationState);
 
         // The server knows two certificates: the first one, and only one for the renewal.
-        var serial = programs.Status.CertificateSerial!;
         var known = await programs.Server($"status {programs.Device}");
-        Assert.Contains(serial, known, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(2, CountCertificates(known));
+        Assert.Contains(programs.Status.CertificateSerial!, known, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, await programs.CountCertificates());
     }
 
     [Fact, Trait("Requirement", "OPE-03")]
@@ -87,13 +86,13 @@ public sealed class LostAnswerGatewayTests
         await using var programs = await Programs.StartAsync("--repeat-window", "1");
         await programs.Client(ExitCodes.Success, await programs.OpenEnrollment(), "enroll", programs.Service);
         await programs.KillDuringRequest(null, "renew", programs.Service, "--force");
+
+        // The server forgets the request after one second.
+        await Task.Delay(1500, TestContext.Current.CancellationToken);
         await programs.Client(ExitCodes.Success, null, "run");
         Assert.Equal("Completed", programs.Status.OperationState);
-        Assert.Equal(3, CountCertificates(await programs.Server($"status {programs.Device}")));
+        Assert.Equal(3, await programs.CountCertificates());
     }
-
-    private static int CountCertificates(string status) =>
-        System.Text.RegularExpressions.Regex.Count(status, "(?m)^.*[0-9A-Fa-f]{16,}.*$");
 }
 
 public sealed class RefusalGatewayTests
