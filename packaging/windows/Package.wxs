@@ -1,0 +1,66 @@
+<!--=============================================================================================================
+ Name        : Package.wxs
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Content of the Windows installer.
+ Description : Writes the program, its source in the event log and the hourly task. Never touches the configuration, the keys
+               and the certificates: the services still use them after an uninstallation.
+==============================================================================================================-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- The upgrade code must never change: Windows finds the installed version with it. -->
+  <Package Name="AegisESTClient" Manufacturer="AegisESTClient contributors" Version="$(ProductVersion)" Language="!(loc.Language)"
+           UpgradeCode="6E0D5C0B-3B0E-4C53-9C58-51F7B0B9E4D1" Scope="perMachine">
+    <SummaryInformation Description="!(loc.Description)" />
+    <!-- The old version is removed first, so that no old file stays next to the new ones. A failure restores it. -->
+    <MajorUpgrade IgnoreLanguage="yes" Schedule="afterInstallInitialize" DowngradeErrorMessage="!(loc.Downgrade)" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- An update uses the folder of the installed version. -->
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="PreviousFolder" Root="HKLM" Key="SOFTWARE\AegisESTClient" Name="InstallFolder" Type="raw" />
+    </Property>
+
+    <Feature Id="Client" Title="AegisESTClient" AllowAdvertise="no">
+      <ComponentRef Id="Folder" />
+      <ComponentRef Id="Events" />
+      <ComponentGroupRef Id="Program" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="license.rtf" />
+
+    <!-- The rights of the folder are changed: it cannot be a whole disk. -->
+    <CustomAction Id="WholeDisk" Error="!(loc.WholeDisk)" />
+    <!-- The program creates its own task, which names the chosen folder. The administrator may have changed the task of an
+         older version: an update creates it again. -->
+    <CustomAction Id="Schedule" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]aegisest-client.exe&quot; schedule" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="Unschedule" Directory="System64Folder" ExeCommand="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN AegisESTClient /F" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="WholeDisk" After="CostFinalize" Condition="NOT Installed AND INSTALLFOLDER &gt;&gt; &quot;:\&quot;" />
+      <Custom Action="Unschedule" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="Schedule" Before="InstallFinalize" Condition="NOT REMOVE=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="AegisESTClient" />
+    </StandardDirectory>
+    <Component Id="Folder" Directory="INSTALLFOLDER" Guid="0E6B7F0A-9C0B-4B39-8A0D-7B8E2B5E3C11">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\AegisESTClient" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <Environment Id="SearchPath" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="yes" />
+      <!-- The task runs this program with every right. Outside Program Files, a folder is often open to every user, who could
+           then replace it: only the system and the administrators write here. -->
+      <CreateFolder>
+        <PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)" />
+      </CreateFolder>
+    </Component>
+    <Component Id="Events" Directory="INSTALLFOLDER" Guid="B1D9C3E2-5E3F-4D5A-B0B5-2C7C6A0F7A22">
+      <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\AegisESTClient" Name="EventMessageFile" Type="expandable"
+                     Value="%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll" KeyPath="yes" />
+    </Component>
+    <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.Program)\**" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

@@ -9,7 +9,7 @@
 | `Certificates` | Requests, comparison of names, checks and chain | `Core` |
 | `Platform.Linux` | PEM files, rights, atomic writes | `Core` |
 | `Platform.Windows` | CNG keys, machine store, rights | `Core` |
-| `Services` | Installation in rsyslog, TLS check, tools of the system | `Core` |
+| `Services` | Installation in rsyslog and IIS, TLS check, tools of the system | `Core` |
 | `Contract` | Status file | Nothing |
 | `Cli` | Commands, configuration, assembly | All |
 
@@ -74,6 +74,12 @@ An adapter provides small actions that can be repeated: inspect, back up, instal
 
 The client owns one file, `/etc/rsyslog.d/00-aegisest-client.conf`, which gives the paths of the key and of the certificate. Replacing this file is the installation, and putting back its former content is the rollback. The configuration is checked with `rsyslogd -N1` before each restart. A restart is necessary: rsyslog does not read its certificate again on `SIGHUP`.
 
+### IIS
+
+IIS keeps the certificate of each HTTPS binding in the HTTP service of Windows (`http.sys`). The client reads the record of a binding, replaces the certificate in it and writes it back in one step, so the other options stay the same. The backup contains the former certificate of each binding, including one that the client did not create.
+
+The HTTP service runs as part of the system, so neither IIS nor its application pools receive any right on the key. New connections use the new certificate at once. Some applications also need a restart: the client stops the services named in the configuration, in reverse order, then starts them. It refuses to begin if Windows would also stop a service that is not in the list.
+
 ## Checks of a certificate
 
 Before it is used, a certificate must have the public key of the request, match the stored private key with a real signature, and have the same subject and alternative names. It must be signed with SHA-384, allow server and client authentication, be valid now, and lead to a root that is already trusted. The intermediates come from `/cacerts`. A new root found there is reported in the journal, never trusted.
@@ -83,7 +89,7 @@ Before it is used, a certificate must have the public key of the request, match 
 | | Linux | Windows |
 |---|---|---|
 | Key | PEM file, mode `0600`, in a folder `0700` of root | CNG key of the machine, software provider, not exportable |
-| Certificate | Next to the key, followed by the intermediates | `LocalMachine\My` |
+| Certificate | Next to the key, followed by the intermediates | `LocalMachine\My`, and its intermediates in `LocalMachine\CA`, from which Windows completes the chain |
 
 A service has three keys at most: current, candidate and previous. Any other key that the client created for it is removed at the next pass. Files are written next to their destination with their rights, synchronized, then renamed.
 

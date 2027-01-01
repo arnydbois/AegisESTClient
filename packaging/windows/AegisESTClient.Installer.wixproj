@@ -1,0 +1,32 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Installer.wixproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the Windows installer.
+ Description : Publishes the program, then puts it in one MSI for each language. Only builds on Windows, so it is not in the
+               solution.
+ Usage       : dotnet build packaging/windows -c Release -p:ProductVersion=0.1.42
+==============================================================================================================-->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <!-- Windows only compares these three numbers. Each build given to someone needs a higher one, to be an update. -->
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.1.0</ProductVersion>
+    <OutputName>AegisESTClient</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>en-US;fr-FR</Cultures>
+    <DefineConstants>ProductVersion=$(ProductVersion)</DefineConstants>
+    <!-- About the language of two files of .NET, which has no effect here. -->
+    <SuppressIces>ICE60</SuppressIces>
+    <Program>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)program</Program>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <BindPath Include="$(Program)" BindName="Program" />
+  </ItemGroup>
+  <!-- Old files must not stay in the folder: everything in it goes to the MSI. With Republish=false, the program of the
+       last build is used again. -->
+  <Target Name="PublishProgram" BeforeTargets="BeforeBuild" Condition="'$(Republish)' != 'false'">
+    <RemoveDir Directories="$(Program)" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\..\src\AegisESTClient.Cli&quot; -c Release -r win-x64 --self-contained -p:DebugType=none -p:GenerateDocumentationFile=false -o &quot;$(Program)&quot;" />
+  </Target>
+</Project>

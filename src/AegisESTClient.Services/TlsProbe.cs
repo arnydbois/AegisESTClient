@@ -21,39 +21,43 @@ public static class TlsProbe
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>Connects, checks the certificate, and sends bytes if there are any.</summary>
+    /// <summary>Connects, checks the certificate, then talks to the service.</summary>
     /// <param name="endPoint">Address of the service.</param>
-    /// <param name="expected">Certificate that it must present.</param>
+    /// <param name="expected">Certificate that it must present, or <see langword="null"/> for any.</param>
     /// <param name="identity">Shown to a service that authenticates its clients. This is its own certificate.</param>
-    /// <param name="message">Bytes to send.</param>
+    /// <param name="exchange">What to do once connected.</param>
+    /// <param name="name">Name sent to the service, which may have a certificate for each name.</param>
     /// <exception cref="ServiceAdapterException">The service does not present this certificate.</exception>
     public static async Task CheckAsync(
-        IPEndPoint endPoint, Generation expected, X509Certificate2 identity, ReadOnlyMemory<byte> message)
+        IPEndPoint endPoint, Generation? expected, X509Certificate2? identity,
+        Func<SslStream, CancellationToken, Task>? exchange = null, string? name = null)
     {
-        ArgumentNullException.ThrowIfNull(expected);
+        ArgumentNullException.ThrowIfNull(endPoint);
         string? problem = null;
         using var limit = new CancellationTokenSource(Timeout);
         var intermediates = new X509Certificate2Collection();
         try
         {
-            intermediates.AddRange(expected.Intermediates.Select(i => X509CertificateLoader.LoadCertificate(i)).ToArray());
+            intermediates.AddRange((expected?.Intermediates ?? []).Select(i => X509CertificateLoader.LoadCertificate(i)).ToArray());
             using var client = new TcpClient(endPoint.AddressFamily);
             await client.ConnectAsync(endPoint, limit.Token).ConfigureAwait(false);
             using var stream = new SslStream(client.GetStream());
             await stream.AuthenticateAsClientAsync(
                 new SslClientAuthenticationOptions
                 {
-                    TargetHost = endPoint.Address.ToString(),
-                    ClientCertificateContext = SslStreamCertificateContext.Create(identity, intermediates, offline: true),
+                    TargetHost = name ?? endPoint.Address.ToString(),
+                    ClientCertificateContext = identity is null
+                        ? null
+                        : SslStreamCertificateContext.Create(identity, intermediates, offline: true),
 
                     // The chain was checked before the installation. Here, the certificate must be this one exactly.
                     RemoteCertificateValidationCallback = (_, presented, chain, _) =>
-                        (problem = FindProblem(expected, presented, chain)) is null,
+                        (problem = expected is null ? null : FindProblem(expected, presented, chain)) is null,
                 },
                 limit.Token).ConfigureAwait(false);
-            if (!message.IsEmpty)
+            if (exchange is not null)
             {
-                await stream.WriteAsync(message, limit.Token).ConfigureAwait(false);
+                await exchange(stream, limit.Token).ConfigureAwait(false);
             }
 
             await stream.ShutdownAsync().ConfigureAwait(false);

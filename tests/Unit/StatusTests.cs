@@ -152,6 +152,49 @@ public sealed class StatusTests
         }
     }
 
+    [Theory, Trait("Requirement", "INS-04")]
+    [InlineData("""{ "bindings": ["0.0.0.0:443", "www.example.com:443"] }""", null)]
+    [InlineData("""{ "bindings": [] }""", "at least one")]
+    [InlineData("""{ "bindings": ["*:443"] }""", "*:443")]
+    [InlineData("""{ "bindings": ["0.0.0.0:443"], "check_path": "index.html" }""", "check_path")]
+    [InlineData("""{ "bindings": ["0.0.0.0:443", "0.0.0.0:443"] }""", "used twice")]
+    public void Iis_section_is_checked(string section, string? problem)
+    {
+        using var authority = new LabAuthority();
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var storage = ClientPlatform.CreateStorage();
+            var configuration = Path.Combine(folder.FullName, "configuration");
+            storage.CreateDirectory(configuration, FolderAccess.Private);
+            storage.Write(
+                Path.Combine(configuration, "a.pem"),
+                System.Text.Encoding.ASCII.GetBytes(authority.Root.ExportCertificatePem()));
+            var path = Path.Combine(configuration, "config.json");
+            storage.Write(path, System.Text.Encoding.UTF8.GetBytes($$"""
+                {
+                  "gateway": { "url": "https://est.example.com:8443", "trusted_authorities": "a.pem" },
+                  "services": { "web": { "device": "web-01", "subject": "CN=www.example.com", "iis": {{section}} } }
+                }
+                """));
+            if (OperatingSystem.IsWindows() && problem is null)
+            {
+                var settings = ClientConfiguration.Load(path, storage).Iis["web"];
+                Assert.Equal(["0.0.0.0:443", "www.example.com:443"], settings.Bindings.Select(b => b.ToString()));
+                Assert.Equal("/", settings.CheckPath);
+                Assert.Empty(settings.RestartServices);
+                return;
+            }
+
+            var error = Assert.Throws<ConfigurationException>(() => ClientConfiguration.Load(path, storage));
+            Assert.Contains(OperatingSystem.IsWindows() ? problem! : "only supported on Windows", error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
     private static string FindRepositoryFile(string name)
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)

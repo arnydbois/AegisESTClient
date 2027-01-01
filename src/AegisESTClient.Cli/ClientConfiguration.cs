@@ -57,6 +57,9 @@ public sealed record ClientConfiguration(
     /// <summary>Default folder of the keys and states.</summary>
     public static string DefaultDataDirectory => OperatingSystem.IsWindows() ? DefaultDirectory : "/var/lib/aegisest-client";
 
+    /// <summary>Settings of the services that are sites of IIS.</summary>
+    public IReadOnlyDictionary<string, IisSettings> Iis { get; init; } = new Dictionary<string, IisSettings>();
+
     /// <summary>Loads a file, and refuses it if an ordinary account could change it.</summary>
     /// <exception cref="ConfigurationException">Something must be corrected.</exception>
     public static ClientConfiguration Load(string path, IProtectedStorage storage)
@@ -95,12 +98,40 @@ public sealed record ClientConfiguration(
                 $"The services {string.Join(" and ", rsyslog.Keys)} are both rsyslog, which has only one certificate.");
         }
 
+        var iis = file.Services.Where(s => s.Value.Iis is not null).ToDictionary(s => s.Key, s => CheckIis(s.Key, s.Value.Iis!));
+        if (iis.Values.SelectMany(s => s.Bindings).GroupBy(b => b.ToString(), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Count() > 1) is { } shared)
+        {
+            throw new ConfigurationException($"The binding {shared.Key} is used twice. It has only one certificate.");
+        }
+
         return new(
             gateway, authorities,
             file.DataDirectory is null ? DefaultDataDirectory : Path.Combine(folder, file.DataDirectory), services)
         {
             Rsyslog = rsyslog,
+            Iis = iis,
         };
+    }
+
+    private static IisSettings CheckIis(string id, IisSection section)
+    {
+        ConfigurationException Error(string message) => new($"services.{id}: {message}");
+        if (!OperatingSystem.IsWindows())
+        {
+            throw Error("iis is only supported on Windows.");
+        }
+
+        var bindings = section.Bindings.Select(b => HttpBinding.Parse(b)
+            ?? throw Error($"\"{b}\" is not a binding such as 0.0.0.0:443 or www.example.com:443.")).ToList();
+        if (bindings.Count == 0)
+        {
+            throw Error("iis.bindings must contain at least one binding.");
+        }
+
+        return section.CheckPath.Length > 0 && (section.CheckPath[0] != '/' || section.CheckPath.Any(c => c is <= ' ' or > '~'))
+            ? throw Error("iis.check_path must begin with a slash.")
+            : new(bindings, section.RestartServices, section.CheckPath);
     }
 
     private static RsyslogSettings CheckRsyslog(string id, RsyslogSection section)
@@ -272,6 +303,18 @@ internal sealed record ServiceSection
     public int KeepPreviousDays { get; set; } = 14;
 
     public RsyslogSection? Rsyslog { get; set; }
+
+    public IisSection? Iis { get; set; }
+}
+
+/// <summary>Where a site of IIS listens.</summary>
+internal sealed record IisSection
+{
+    public required List<string> Bindings { get; init; }
+
+    public List<string> RestartServices { get; set; } = [];
+
+    public string CheckPath { get; set; } = "/";
 }
 
 /// <summary>Where rsyslog listens.</summary>

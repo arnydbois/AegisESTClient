@@ -67,6 +67,16 @@ public sealed class WindowsKeyStore(IProtectedStorage storage, string dataDirect
         identity.FriendlyName = $"AegisESTClient {service}";
         using var store = OpenStore();
         store.Add(identity);
+
+        // Windows completes the certificate that a service presents with what it finds there. They are public and may be
+        // used by others, so they are never removed.
+        using var authorities = new X509Store(StoreName.CertificateAuthority, StoreLocation.LocalMachine);
+        authorities.Open(OpenFlags.ReadWrite | OpenFlags.OpenExistingOnly);
+        foreach (var der in generation.Intermediates)
+        {
+            using var intermediate = X509CertificateLoader.LoadCertificate(der);
+            authorities.Add(intermediate);
+        }
     }
 
     /// <inheritdoc/>
