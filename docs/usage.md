@@ -94,7 +94,7 @@ These are the default values, so `"rsyslog": {}` is enough here.
 - After each installation, the client sends a message and looks for it in `/var/log/aegisest-client-check.log`. Set `check_message` to `false` if the listener has its own rule set, or only accepts some names.
 - Each installation restarts rsyslog. Senders over TCP connect again, and a few messages may be lost if they do not keep them.
 - Use the `ossl` driver (package `rsyslog-openssl`) where rsyslog leaves the root account, as on Ubuntu. There, the `gtls` driver reads the key at each connection, without the right to do it.
-- AppArmor allows rsyslog to read `/var/lib/aegisest-client`. With another `data_directory`, add a rule in `/etc/apparmor.d/rsyslog.d/`.
+- On Ubuntu, AppArmor limits what rsyslog reads, and the package allows `/var/lib/aegisest-client`. Debian 13 has no such profile. With another `data_directory`, add a rule in `/etc/apparmor.d/rsyslog.d/`.
 - If a certificate was enrolled before `rsyslog` was added, run `renew --force` once to install it.
 
 ## After an installation that failed
