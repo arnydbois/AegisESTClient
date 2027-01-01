@@ -1,0 +1,26 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Tests.Recovery.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the recovery tests.
+ Description : Stops the client after each write, loses answers, and checks what the next pass does.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="..\Lab\*.cs" LinkBase="Lab" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Certificates\AegisESTClient.Certificates.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Contract\AegisESTClient.Contract.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Est\AegisESTClient.Est.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Platform.Linux\AegisESTClient.Platform.Linux.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Platform.Windows\AegisESTClient.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Cli\AegisESTClient.Cli.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,71 @@
+#================================================================================================================
+# Name        : build.yml
+# Version     : 0.1.0-dev
+# Author      : GASTIGER Arnaud
+# Function    : Builds and tests each change.
+# Description : - On Linux and on Windows, for each pull request and each change of the main branch.
+#               - A second job runs the client against the real gateway of AegisEST, from a fixed commit.
+#               - Actions are designated by their commit, so that nobody can change them behind a version name.
+#================================================================================================================
+
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore AegisESTClient.slnx --locked-mode
+      - run: dotnet build AegisESTClient.slnx --no-restore --configuration Release
+      - run: dotnet test --solution AegisESTClient.slnx --no-build --configuration Release
+
+  gateway:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: client
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: arnydbois/AegisEST
+          ref: 0d3faae425d296d7973c70f54afe15ff5d1e221796426bdb8e869038f2b8c6bf
+          path: gateway
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: client/global.json
+      - run: dotnet build tests/TestServer --configuration Release
+        working-directory: gateway
+      - run: dotnet run --project tests/Integration --configuration Release
+        working-directory: client
+        env:
+          AEGISEST_TEST_SERVER: ${{ github.workspace }}/gateway/tests/TestServer/bin/Release/net10.0/AegisEST.TestServer.dll

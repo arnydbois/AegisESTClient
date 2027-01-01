@@ -1,0 +1,16 @@
+{
+  "gateway": {
+    "url": "https://est.example.com:8443",
+    "trusted_authorities": "authorities.pem"
+  },
+  "services": {
+    "syslog": {
+      "label": "servers",
+      "device": "syslog-01",
+      "subject": "CN=syslog.example.com",
+      "dns_names": ["syslog.example.com"],
+      "ip_addresses": ["192.0.2.10"],
+      "keep_previous_days": 14
+    }
+  }
+}

@@ -1,1 +1,42 @@
 # AegisESTClient
+
+Certificate renewal for the services of Windows and Linux servers, over EST (RFC 7030).
+
+> **Project status: early development.** The client enrolls and renews certificates in automated tests, against the test server of [AegisEST](https://github.com/arnydbois/AegisEST). It does not install them in a service yet, and it has no package. There is no release. See the [roadmap](docs/roadmap.md).
+
+## What it does
+
+- Creates an ECDSA P-384 key on the server itself, and a new one for each renewal.
+- Enrolls with a one-time code, then renews alone with its current certificate.
+- Continues safely after a crash, a power cut or a lost answer, without asking for a second certificate.
+- Stops when the gateway refuses it, until a person decides.
+- Writes a [status file](docs/status-file.md) that any monitoring tool can read.
+
+It runs periodically, without a resident service, an open port or Internet access. It is made for the AegisEST gateway and only speaks the standard protocol.
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [Usage](docs/usage.md) | Configuration, commands and exit codes |
+| [Architecture](docs/architecture.md) | Modules, operations, recovery and security choices |
+| [Status file](docs/status-file.md) | Contract for the monitoring tools |
+| [Roadmap](docs/roadmap.md) | Phases, and what is still to be proven |
+
+## Repository layout
+
+| Folder | Content |
+|---|---|
+| `src/` | One folder for each module |
+| [`tests/`](tests/README.md) | Unit, protocol, recovery, security and integration tests |
+| `contract/` | JSON schema of the status file |
+| `samples/` | Fictitious configuration |
+| `docs/` | Documentation |
+
+## Contributing
+
+Start with the [contribution guide](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). To report a vulnerability, follow the [security policy](SECURITY.md) and do not open a public issue.
+
+## License
+
+AegisESTClient is released under the [Apache License 2.0](LICENSE).

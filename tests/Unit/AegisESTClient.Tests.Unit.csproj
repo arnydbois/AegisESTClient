@@ -1,0 +1,25 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Tests.Unit.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the unit tests.
+ Description : Dates, states, names, checks and status file, without network.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <Compile Include="..\Lab\LabAuthority.cs" LinkBase="Lab" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Certificates\AegisESTClient.Certificates.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Contract\AegisESTClient.Contract.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Est\AegisESTClient.Est.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Platform.Linux\AegisESTClient.Platform.Linux.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Platform.Windows\AegisESTClient.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Cli\AegisESTClient.Cli.csproj" />
+  </ItemGroup>
+</Project>

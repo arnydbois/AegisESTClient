@@ -1,0 +1,18 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Tests.Integration.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the tests with the real gateway.
+ Description : Runs the client as a program, against the test server of AegisEST.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="..\..\src\AegisESTClient.Cli\AegisESTClient.Cli.csproj" />
+  </ItemGroup>
+</Project>

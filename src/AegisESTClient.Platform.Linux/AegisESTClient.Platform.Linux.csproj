@@ -1,0 +1,16 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Platform.Linux.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the Linux storage.
+ Description : Files, rights and key files. Depends on the core only.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Required by the generated calls to the system library. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<!--=============================================================================================================
+ Name        : AegisESTClient.Platform.Windows.csproj
+ Version     : 0.1.0-dev
+ Author      : GASTIGER Arnaud
+ Function    : Project of the Windows storage.
+ Description : Files, rights, CNG keys and certificate store. Depends on the core only.
+==============================================================================================================-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\AegisESTClient.Core\AegisESTClient.Core.csproj" />
+  </ItemGroup>
+</Project>
