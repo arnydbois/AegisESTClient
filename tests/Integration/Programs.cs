@@ -110,31 +110,28 @@ public sealed class Programs : IAsyncDisposable
         return output;
     }
 
-    /// <summary>Kills the client once its request has left, while the authority is still working.</summary>
+    /// <summary>Kills the client while the authority works on its request, then lets the authority finish.</summary>
     public async Task KillDuringRequest(string? input, params string[] arguments)
     {
-        var before = await CountCertificates();
-        await Server("delay 8");
+        var (requests, certificates) = (await Server("requests"), await CountCertificates());
+        await Server("delay 3");
         using var client = await StartClient(input, arguments);
-        var store = new FileStateStore(ClientPlatform.CreateStorage(), DataDirectory);
         var limit = Stopwatch.StartNew();
-        while (store.Load(Service).Operation is not { State: OperationState.RequestSubmitted, Attempts: 1 })
+        while (await Server("requests") == requests)
         {
-            Assert.True(limit.Elapsed < Timeout, "The request did not leave.");
+            Assert.True(limit.Elapsed < Timeout, "The request was not received.");
             await Task.Delay(50, Cancellation);
         }
 
-        // The state is written just before the request. Its connection can take a few seconds on a busy machine.
-        await Task.Delay(6000, Cancellation);
         Assert.False(client.HasExited);
         client.Kill();
         await client.WaitForExitAsync(Cancellation);
         await Server("delay 0");
 
-        // The authority ends its work: a certificate exists, and the client does not know it.
-        while (await CountCertificates() == before)
+        // A certificate will exist, and the client does not know it.
+        while (await CountCertificates() == certificates)
         {
-            Assert.True(limit.Elapsed < Timeout, "The request was not received.");
+            Assert.True(limit.Elapsed < Timeout, "The authority did not answer.");
             await Task.Delay(100, Cancellation);
         }
     }

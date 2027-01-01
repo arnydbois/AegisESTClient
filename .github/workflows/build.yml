@@ -58,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
           repository: arnydbois/AegisEST
-          ref: 0d3faae425d296d7973c70f54afe15ff5d1e221796426bdb8e869038f2b8c6bf
+          ref: 4a3628f2bc8704cad1ad45f7edc56b3168306aa52c872e21b58742e12ccac9f9
           path: gateway
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
