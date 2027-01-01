@@ -19,8 +19,8 @@ public sealed class RsyslogTests
     private const string Reason = "Needs Linux with rsyslog, rsyslog-gnutls and rsyslog-openssl.";
 
     public static bool IsInstalled { get; } = OperatingSystem.IsLinux() && File.Exists(LabRsyslog.Original)
-        && Directory.EnumerateFiles("/usr/lib", "lmnsd_*.so", SearchOption.AllDirectories)
-            .Select(Path.GetFileName).Distinct().Count(n => n is "lmnsd_ossl.so" or "lmnsd_gtls.so") == 2;
+        && new[] { "ossl", "gtls" }.All(d => Directory.GetDirectories("/usr/lib", "*-linux-gnu")
+            .Any(f => File.Exists(Path.Combine(f, "rsyslog", $"lmnsd_{d}.so"))));
 
     [Theory(Skip = Reason, SkipUnless = nameof(IsInstalled)), Trait("Requirement", "RSY-01")]
     [InlineData("ossl")]

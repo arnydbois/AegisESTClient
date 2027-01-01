@@ -75,6 +75,8 @@ public sealed class InstallationTests
             await machine.Advance();
         }
 
+        // The number of writes depends on the system. The last ones may never be reached.
+        machine.Storage.StopAt = null;
         var state = machine.State;
         Assert.Equal(2, machine.Gateway.IssuedCount);
         Assert.Equal(state.Active!.Id, _service.Presented);

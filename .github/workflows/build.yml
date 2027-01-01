@@ -99,6 +99,9 @@ jobs:
       - run: dotnet build tests/TestServer --configuration Release
         working-directory: gateway
       - run: client/packaging/debian/build.sh package
+      # AppArmor profiles belong to the kernel: the one of the runner would also apply to the rsyslog of the container.
+      - run: sudo aa-disable /usr/sbin/rsyslogd || sudo apparmor_parser --remove /etc/apparmor.d/usr.sbin.rsyslogd
+        if: matrix.image != ''
       - run: >
           client/tests/Package/run.sh package/*.deb
           gateway/tests/TestServer/bin/Release/net10.0/AegisEST.TestServer.dll ${{ matrix.image }}
