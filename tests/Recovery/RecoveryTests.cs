@@ -16,6 +16,14 @@ namespace AegisESTClient.Tests.Recovery;
 
 public sealed class RecoveryTests
 {
+    /// <summary>
+    /// Writes of an operation: key, KeyGenerated, RequestSubmitted, CertificateReceived, CertificateValidated,
+    /// certificate, Completed. On Windows, the system writes the key itself.
+    /// </summary>
+    private static readonly int LastWrite = OperatingSystem.IsWindows() ? 6 : 7;
+
+    private static readonly int AnswerWrite = LastWrite - 3;
+
     /// <summary>More than the writes of an operation: the last numbers check that nothing stops any more.</summary>
     public static TheoryData<int, bool, bool> Stops
     {
@@ -56,9 +64,7 @@ public sealed class RecoveryTests
             stopped = true;
         }
 
-        // An operation writes: key, KeyGenerated, RequestSubmitted, CertificateReceived, CertificateValidated,
-        // certificate, Completed.
-        Assert.Equal(write <= 7, stopped);
+        Assert.Equal(write <= LastWrite, stopped);
 
         // The service can still use its certificate at this moment.
         machine.Restart();
@@ -121,7 +127,7 @@ public sealed class RecoveryTests
     public async Task R05_stop_before_the_answer_is_stored_counts_as_a_lost_answer()
     {
         await using var machine = await LabMachine.StartAsync(enrolled: true);
-        machine.Storage.StopAt = machine.Storage.Writes + 4;
+        machine.Storage.StopAt = machine.Storage.Writes + AnswerWrite;
         await Assert.ThrowsAsync<SimulatedStopException>(machine.Renew);
         Assert.Equal(2, machine.Gateway.IssuedCount);
         machine.Restart();
@@ -167,7 +173,7 @@ public sealed class RecoveryTests
     public async Task R06_received_certificate_is_finished_without_the_gateway()
     {
         await using var machine = await LabMachine.StartAsync(enrolled: true);
-        machine.Storage.StopAt = machine.Storage.Writes + 4;
+        machine.Storage.StopAt = machine.Storage.Writes + AnswerWrite;
         machine.Storage.StopAfter = true;
         await Assert.ThrowsAsync<SimulatedStopException>(machine.Renew);
         Assert.Equal(OperationState.CertificateReceived, machine.OperationState);
@@ -197,7 +203,7 @@ public sealed class RecoveryTests
     {
         await using var machine = await LabMachine.StartAsync(enrolled: true);
         machine.GoTo(0.7);
-        machine.GatewayAddress = new("https://localhost:1");
+        machine.GatewayAddress = new("https://127.0.0.1:1");
         machine.Restart();
         var active = machine.State.Active!.Id;
         for (var day = 0; day < 3; day++)

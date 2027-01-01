@@ -129,7 +129,7 @@ public sealed class EstClient(Uri address, Func<X509ChainPolicy> createPolicy, T
                     false => new(EstOutcome.Untrusted) { Message = "The certificate of the gateway is not trusted." },
                     true when e is not HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } =>
                         new(EstOutcome.Lost) { Message = "The connection ended before the answer." },
-                    _ => new(EstOutcome.Unreachable) { Message = $"The gateway cannot be reached: {e.Message}" },
+                    _ => new(EstOutcome.Unreachable) { Message = $"The gateway cannot be reached: {e.GetBaseException().Message}" },
                 };
             }
         }

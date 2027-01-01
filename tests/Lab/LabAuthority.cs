@@ -6,6 +6,7 @@
 // Description : A root and an intermediate authority in P-384, created while the tests run.
 //===============================================================================================================
 
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -33,8 +34,10 @@ public sealed class LabAuthority : IDisposable
     private readonly ECDsa _rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
     private readonly ECDsa _issuerKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
 
-    public LabAuthority(string name = "Lab")
+    public LabAuthority(string? name = null)
     {
+        // Windows may look for an issuer by its name, so two authorities must not have the same one.
+        name ??= $"Lab {Guid.NewGuid():N}";
         var start = DateTimeOffset.UtcNow.AddYears(-10);
         var root = AuthorityRequest($"CN={name} Root", _rootKey);
         Root = root.CreateSelfSigned(start, start.AddYears(40));
@@ -95,12 +98,20 @@ public sealed class LabAuthority : IDisposable
     }
 
     /// <summary>Creates a certificate for an HTTPS server on this machine.</summary>
-    public X509Certificate2 CreateServerCertificate(string name = "localhost")
+    public X509Certificate2 CreateServerCertificate(string name)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
         var request = new CertificateRequest($"CN={name}", key, HashAlgorithmName.SHA384);
         var names = new SubjectAlternativeNameBuilder();
-        names.AddDnsName(name);
+        if (IPAddress.TryParse(name, out var address))
+        {
+            names.AddIpAddress(address);
+        }
+        else
+        {
+            names.AddDnsName(name);
+        }
+
         request.CertificateExtensions.Add(names.Build());
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new(ServerUsage)], false));
         var start = DateTimeOffset.UtcNow.AddYears(-5);

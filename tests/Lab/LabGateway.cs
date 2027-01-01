@@ -73,7 +73,7 @@ public sealed class LabGateway : IAsyncDisposable
 
     public LabAuthority Authority { get; }
 
-    public Uri Address => new($"https://localhost:{new Uri(_application.Urls.First()).Port}");
+    public Uri Address => new(_application.Urls.First());
 
     /// <summary>Code that can be used once.</summary>
     public string? Code { get; set; }
@@ -98,7 +98,7 @@ public sealed class LabGateway : IAsyncDisposable
 
     public int IssuedCount => _issued.Count;
 
-    public static async Task<LabGateway> StartAsync(LabAuthority authority, LabClock clock, string name = "localhost")
+    public static async Task<LabGateway> StartAsync(LabAuthority authority, LabClock clock, string name = "127.0.0.1")
     {
         var gateway = new LabGateway(authority, clock, name);
         await gateway._application.StartAsync();
@@ -109,6 +109,13 @@ public sealed class LabGateway : IAsyncDisposable
     {
         await _application.DisposeAsync();
         _identity.Dispose();
+        if (OperatingSystem.IsWindows())
+        {
+            // To send the intermediate, .NET puts it in a store of the user.
+            using var store = new X509Store(StoreName.CertificateAuthority, StoreLocation.CurrentUser);
+            store.Open(OpenFlags.ReadWrite);
+            store.Remove(Authority.Issuer);
+        }
     }
 
     private static async Task AnswerAsync(HttpContext context, int status, string text, string? retryAfter = null)

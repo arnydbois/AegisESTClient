@@ -98,7 +98,7 @@ public sealed class SecurityTests
         await using var machine = await LabMachine.StartAsync();
         using var other = new LabAuthority();
         await using var server = await LabGateway.StartAsync(
-            otherAuthority ? other : machine.Gateway.Authority, machine.Clock, otherAuthority ? "localhost" : "other.example.com");
+            otherAuthority ? other : machine.Gateway.Authority, machine.Clock, otherAuthority ? "127.0.0.1" : "other.example.com");
         machine.GatewayAddress = server.Address;
         machine.Restart();
         Assert.Equal(StepOutcome.Retry, (await machine.Enroll()).Outcome);
